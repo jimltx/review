@@ -5,47 +5,218 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="color-scheme" content="light only">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>Review</title>
 <style>
-/* The same look as page.html: flat strong colours, black on white to read, nothing moves. */
-:root{--ink:#141414;--night:#14285f;--gold:#ffc72e;--wood:#7a3d10;--story:"Iowan Old Style","Palatino Nova","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif}
+/* The child may read on a colour e-ink screen: what is read is black on white, colours are deep and flat,
+   nothing moves, and colour is never the only sign of right or wrong. */
+:root{--ink:#141414;--night:#14285f;--gold:#ffc72e;--wood:#7a3d10;--yes:#0b6e3b;--no:#b01217;--c:var(--night);
+--story:"Iowan Old Style","Palatino Nova","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html{background:#fff}
 body{margin:0;color:var(--ink);font:18px/1.5 "Avenir Next","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
-h1{font:700 clamp(36px,5.5vw,54px)/1.1 var(--story);margin:0}
-p{margin:0;font-size:22px}
+h1,h2,h3{font-family:var(--story);line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(36px,5.5vw,54px)}
+h2{font-size:28px}
+p{margin:0}
 svg{display:block}
-.wide{max-width:960px;margin:0 auto;padding-inline:24px}
-.band{background:var(--night);color:#fff}
+.wide{max-width:1160px;margin:0 auto;padding-inline:24px}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;min-height:48px;border-radius:12px;border:2px solid var(--ink);background:#fff;color:var(--ink);padding:10px 20px;font-weight:600;-webkit-tap-highlight-color:transparent}
+button:disabled{cursor:default}
+:focus-visible{outline:4px solid var(--ink);outline-offset:3px}
+.band :focus-visible{outline-color:#fff}
+.big{background:var(--c);border-color:var(--c);color:#fff;font-size:21px;font-weight:700;padding:13px 34px;border-radius:999px}
+.big:disabled{background:#fff;color:var(--ink);border:2px dashed var(--ink)}
+.gold{background:var(--gold);border-color:var(--gold);color:#141414}
+.link{border:0;background:none;text-decoration:underline;text-underline-offset:4px;padding:8px 4px;min-height:44px}
+.back{color:#fff;font-weight:600;font-size:18px;text-underline-offset:4px;display:inline-flex;align-items:center;min-height:44px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.band{background:var(--c);color:#fff}
+
+/* the locked page */
+.door{min-height:100vh;min-height:100svh;display:grid;grid-template-rows:1fr auto;background:var(--night);color:#fff}
+.door>div{display:grid;gap:22px;align-content:center;justify-items:center;padding:36px 20px 70px;text-align:center}
+.door form{background:#fff;color:var(--ink);border-radius:20px;padding:26px;width:min(100%,440px);text-align:left;display:grid;gap:14px}
+.door label.name{font-weight:700;font-size:20px}
+.door .shelf{width:100%;height:clamp(190px,36vh,330px)}
+input[type=text],input[type=password]{width:100%;font-size:24px;min-height:58px;border:3px solid var(--ink);border-radius:12px;padding:8px 16px;background:#fff}
+input[type=checkbox]{width:24px;height:24px;margin:0;accent-color:var(--night);flex:none}
+.tick{display:flex;gap:12px;align-items:center;min-height:32px}
+
+/* the shelf of subjects */
+.wide{max-width:960px}
+.hello p{font-size:22px}
 .hello{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:end}
 .hello>div{padding-block:34px;display:grid;gap:10px}
 .hello svg{width:clamp(130px,25vw,250px)}
-.books{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));row-gap:32px;padding-block:44px 60px}
+.foot{padding-bottom:30px}
+.books{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));row-gap:32px;padding-block:44px 36px}
 .book{display:grid;grid-template-rows:auto 16px auto;text-align:center;color:inherit;text-decoration:none}
 .stand{padding:0 clamp(10px,3vw,30px);display:grid}
 .plank{background:var(--wood);border-bottom:4px solid #4a2206}
 .cover{position:relative;aspect-ratio:3/4;color:#fff;border-radius:3px 9px 9px 3px;overflow:hidden;container-type:inline-size;border-left:6px solid #141414;text-align:left}
 .cover svg{position:absolute;inset:0;width:100%;height:100%}
 .cover span{position:absolute;inset:0 0 auto 0;padding:8% 8% 0;font:700 26px/1.12 var(--story);font-size:13cqw}
-.name{padding:12px 4px 0;font-weight:700;font-size:22px;line-height:1.25;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:5px}
+.book .name{padding:12px 4px 0;font-weight:700;font-size:22px;line-height:1.25;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:5px}
 .book:hover .cover{box-shadow:0 0 0 4px var(--gold),0 0 0 8px #141414}
 .book:focus-visible{outline:4px solid var(--ink);outline-offset:6px}
-@media(max-width:600px){.wide{padding-inline:16px}.hello{gap:8px}.hello>div{padding-block:24px}.books{grid-template-columns:repeat(2,minmax(0,1fr));padding-block:30px 40px;row-gap:26px}.name{font-size:20px}}
+@media(max-width:600px){.wide{padding-inline:16px}.hello{gap:8px}.hello>div{padding-block:24px}.books{grid-template-columns:repeat(2,minmax(0,1fr));padding-block:30px 40px;row-gap:26px}.book .name{font-size:20px}}
 </style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="cat" viewBox="0 0 240 220"><path d="M172 200q58 0 50-50-4-28 10-40" fill="none" stroke="#e06a00" stroke-width="18" stroke-linecap="round"/><path d="M58 220q-6-96 62-96t62 96z" fill="#e06a00"/><path d="M92 220q-2-60 28-60t28 60z" fill="#fff"/><path d="m68 66 2-58 38 28zM172 66l-2-58-38 28z" fill="#e06a00"/><path d="m77 44 1-22 17 13zM163 44l-1-22-17 13z" fill="#fff"/><ellipse cx="120" cy="80" rx="60" ry="50" fill="#e06a00"/><path d="M120 32v20m-16-17 4 17m28-17-4 17" stroke="#8a3600" stroke-width="7" stroke-linecap="round"/><ellipse cx="120" cy="103" rx="29" ry="20" fill="#fff"/><g fill="#fff" stroke="#141414" stroke-width="5"><circle cx="94" cy="79" r="20"/><circle cx="146" cy="79" r="20"/><path d="M114 77q6-5 12 0" fill="none"/></g><circle cx="97" cy="86" r="8"/><circle cx="143" cy="86" r="8"/><path d="m113 98 14 0-7 8z" fill="#b01217"/><path d="M120 106q-3 9-13 7m13-7q3 9 13 7" fill="none" stroke="#141414" stroke-width="3.5" stroke-linecap="round"/><path d="M120 156q-34-20-84-12v62q50-8 84 12 34-20 84-12v-62q-50-8-84 12z" fill="#b01217"/><path d="M120 150q-32-18-76-12v8q44-6 76 12 32-18 76-12v-8q-44-6-76 12z" fill="#fff"/><path d="M120 158v58" stroke="#6b0508" stroke-width="5"/><path d="m162 168 5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z" fill="#ffc72e"/><circle cx="42" cy="178" r="15" fill="#e06a00"/><circle cx="198" cy="178" r="15" fill="#e06a00"/></symbol>
+<symbol id="nap" viewBox="0 0 200 90"><path d="M30 90q-6-74 78-74 78 0 76 74z" fill="#e06a00"/><path d="M96 18q-3 14 4 24m18-25q-2 14 5 24m17-18q0 12 7 20" stroke="#8a3600" stroke-width="7" fill="none" stroke-linecap="round"/><path d="m14 48 2-30 24 14zM74 48l-2-30-24 14z" fill="#e06a00"/><ellipse cx="44" cy="60" rx="37" ry="29" fill="#e06a00"/><ellipse cx="44" cy="71" rx="17" ry="11" fill="#fff"/><path d="M21 59q7 7 14 0m18 0q7 7 14 0" stroke="#141414" stroke-width="4" fill="none" stroke-linecap="round"/><path d="m40 66 8 0-4 5z" fill="#b01217"/><path d="M180 80q-40 12-84 2" stroke="#8a3600" stroke-width="15" stroke-linecap="round" fill="none"/></symbol>
 <symbol id="cover-celebrity" data-color="#55289b" viewBox="0 0 240 320"><path d="m40 130-60 190h150zM200 130 110 320h150z" fill="#7b4fc4"/><path d="M0 286h240v34H0z" fill="#2c1157"/><path transform="translate(120 206) scale(7.2)" d="m0-10 3 6.500 7 .9-5.100 4.900 1.300 7L0 6-6.200 9.300l1.300-7L-10-2.600l7-.9z" fill="#ffc72e"/><path d="M120 246v46" stroke="#fff" stroke-width="9" stroke-linecap="round"/><path d="M84 296q36-16 72 0" stroke="#fff" stroke-width="9" fill="none" stroke-linecap="round"/><circle cx="106" cy="202" r="5"/><circle cx="134" cy="202" r="5"/><path d="M104 216q16 14 32 0" fill="none" stroke="#141414" stroke-width="5" stroke-linecap="round"/><path transform="translate(38 232) scale(1.5)" d="m0-10 3 6.500 7 .9-5.100 4.900 1.300 7L0 6-6.200 9.300l1.300-7L-10-2.600l7-.9z" fill="#fff"/><path transform="translate(204 240) scale(1.5)" d="m0-10 3 6.500 7 .9-5.100 4.900 1.300 7L0 6-6.200 9.300l1.300-7L-10-2.600l7-.9z" fill="#fff"/></symbol>
 <symbol id="cover-lantern" data-color="#b01217" viewBox="0 0 240 320"><g stroke="#ffc72e" stroke-width="4"><path d="M120 104v28M34 104v90M206 104v76"/></g><g fill="#ffc72e"><ellipse cx="34" cy="214" rx="25" ry="20"/><ellipse cx="206" cy="200" rx="25" ry="20"/><ellipse cx="120" cy="198" rx="70" ry="56"/></g><g fill="none" stroke="#e07a00" stroke-width="4"><ellipse cx="120" cy="198" rx="44" ry="56"/><ellipse cx="34" cy="214" rx="11" ry="20"/><ellipse cx="206" cy="200" rx="11" ry="20"/></g><g fill="#520306"><path d="M94 132h52v13H94zM94 250h52v13H94zM22 190h24v7H22zM22 231h24v7H22zM194 176h24v7h-24zM194 217h24v7h-24z"/><ellipse cx="114" cy="210" rx="30" ry="19"/><path d="M132 196q22-8 36 16-10 12-34 12z"/><circle cx="138" cy="192" r="10"/><path d="M98 226h12v5H98zM124 226h12v5h-12z"/></g><path d="M86 212q-26 2-18-22 4-12-6-16" fill="none" stroke="#520306" stroke-width="5" stroke-linecap="round"/><circle cx="150" cy="206" r="3" fill="#fff"/><g stroke="#ffc72e" stroke-width="4" stroke-linecap="round"><path d="M108 264v36M120 264v46M132 264v36M34 238v24M206 224v24"/></g></symbol>
 <symbol id="cover-ship" data-color="#14285f" viewBox="0 0 240 320"><circle cx="120" cy="206" r="78" fill="#2f6bd0"/><path d="M62 172q22-34 58-30 8 20-14 28-4 20-26 22-12-4-18-20zM130 150q34-6 54 24-4 20-22 14-20 0-32-38zM60 214q30-4 38 20l-14 18q-20-12-24-38z" fill="#8fdc6a"/><path d="M0 268q20-14 40 0t40 0 40 0 40 0 40 0 40 0v52H0z" fill="#08142c"/><path d="M30 246h180l-18 36H48z" fill="#b01217"/><path d="M30 246h180l-4 8H34z" fill="#fff"/><g stroke="#08142c" stroke-width="3"><path d="M52 224h30v22H52z" fill="#ffc72e"/><path d="M82 224h30v22H82z" fill="#f08a2c"/><path d="M112 224h30v22h-30z" fill="#0b6e3b"/><path d="M67 202h30v22H67z" fill="#b01217"/><path d="M97 202h30v22H97z" fill="#ffc72e"/></g><path d="M158 206h34v40h-34z" fill="#fff"/><path d="M164 214h8v8h-8zM178 214h8v8h-8zM166 190h12v16h-12z" fill="#141414"/></symbol>
 </defs></svg>
-<header class="band"><div class="wide hello"><div><h1>Review</h1><p>Pick a subject.</p></div><svg viewBox="0 0 240 220" aria-hidden="true"><use href="#cat"/></svg></div></header>
-<main class="wide books">
-<a class="book" href="english/index.html"><span class="stand" aria-hidden="true"><span class="cover" style="background:#55289b"><svg viewBox="0 0 240 320"><use href="#cover-celebrity"/></svg><span>English</span></span></span><span class="plank"></span><span class="name">English</span></a>
-<a class="book" href="reading/index.html"><span class="stand" aria-hidden="true"><span class="cover" style="background:#b01217"><svg viewBox="0 0 240 320"><use href="#cover-lantern"/></svg><span>Reading</span></span></span><span class="plank"></span><span class="name">Reading</span></a>
-<a class="book" href="social-studies/index.html"><span class="stand" aria-hidden="true"><span class="cover" style="background:#14285f"><svg viewBox="0 0 240 320"><use href="#cover-ship"/></svg><span>Social Studies</span></span></span><span class="plank"></span><span class="name">Social Studies</span></a>
-</main>
+<main id="page"><noscript>This page needs JavaScript.</noscript></main>
+<script type="module">
+const BOX = {"rounds": 600000, "salt": "DiCocdCdi3yIFDcdkEpJaw==", "iv": "YOguQGmQtePRSxjp", "data": "0ZwzXGPQ4tNfC1a0wLpDK7nTEwU9VuS4HliF9eyvG+zD4UhN4P/b00Xg8h1whdAJdnnoaaKZoxtbVT+muKv3ER1zPIyYNBbEUsatKIjVntWWtdgItQwQ0MGGqRioCAbdVhnD5SgVIuQ4bVW5uhJ1MG0kmesYZ8K7sU0EutBQSKav3QmVRcWbKbK76qUMGFKq140w+prjGe/x4BTL15ovJCMTqcjH4DaXGced7Uvrm3WoYVFzLdD8LSDVttIZk7jhVUqF4QQmbptuHL8oK1vs+4vl00euj2Y="};
+// The password lock. tools/build_review.py runs this file with Node to lock the questions,
+// and also puts the same code into the page, where it unlocks them.
+
+// Every character counts, capitals too. Only spaces and line breaks around a pasted password are dropped.
+function tidy(password) {
+  return password.normalize("NFC").trim();
+}
+
+const toText = bytes => btoa(Array.from(bytes, b => String.fromCharCode(b)).join(""));
+const toBytes = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
+
+async function keyFrom(password, salt, rounds) {
+  const raw = await crypto.subtle.importKey("raw", new TextEncoder().encode(tidy(password)), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({name: "PBKDF2", hash: "SHA-256", salt, iterations: rounds}, raw,
+    {name: "AES-GCM", length: 256}, false, ["encrypt", "decrypt"]);
+}
+
+async function lock(password, text, rounds = 600000) {
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const data = await crypto.subtle.encrypt({name: "AES-GCM", iv}, await keyFrom(password, salt, rounds), new TextEncoder().encode(text));
+  return {rounds, salt: toText(salt), iv: toText(iv), data: toText(new Uint8Array(data))};
+}
+
+// Fails if the password is wrong or the box was changed.
+async function unlock(password, box) {
+  const key = await keyFrom(password, toBytes(box.salt), box.rounds);
+  return new TextDecoder().decode(await crypto.subtle.decrypt({name: "AES-GCM", iv: toBytes(box.iv)}, key, toBytes(box.data)));
+}
+
+// Used by page.html and landing.html. tools/build_review.py puts it into both.
+const page = document.getElementById("page");
+
+// Children can be text, elements or nothing. All text goes in as text, never as HTML.
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(props)) {
+    if (name.startsWith("on")) node.addEventListener(name.slice(2), value);
+    else if (value === true) node.setAttribute(name, "");
+    else if (value !== false && value != null) node.setAttribute(name, value);
+  }
+  node.append(...children.flat().filter(c => c != null && c !== false));
+  return node;
+}
+const show = (...children) => { page.replaceChildren(...children.filter(Boolean)); scrollTo(0, 0); };
+
+// What is remembered stays in this browser. The page still works if the browser refuses to save.
+const store = {
+  get(name) { try { return localStorage.getItem(name); } catch { return null; } },
+  set(name, value) { try { localStorage.setItem(name, value); } catch {} },
+  drop(name) { try { localStorage.removeItem(name); } catch {} },
+};
+
+// The landing page asks for the password, and every subject uses it. If the child does not want it remembered, it lasts until the tab is closed.
+const PASSWORD = "review-password";
+function savedPassword() { try { return sessionStorage.getItem(PASSWORD) || localStorage.getItem(PASSWORD); } catch { return null; } }
+function forgetPassword() { try { sessionStorage.removeItem(PASSWORD); localStorage.removeItem(PASSWORD); } catch {} }
+function savePassword(password, keep) {
+  forgetPassword();
+  try { (keep ? localStorage : sessionStorage).setItem(PASSWORD, password); } catch {}
+}
+
+// ---- pictures ----
+const SVG = "http://www.w3.org/2000/svg";
+function draw(tag, props, ...children) {
+  const node = document.createElementNS(SVG, tag);
+  for (const [name, value] of Object.entries(props)) node.setAttribute(name, value);
+  node.append(...children);
+  return node;
+}
+function picture(id, name = "") {
+  const symbol = document.getElementById(id);
+  return draw("svg", {viewBox: symbol.getAttribute("viewBox"), class: name, "aria-hidden": "true"}, draw("use", {href: "#" + id}));
+}
+
+// A shelf of books with a sleeping cat, for the locked page.
+function shelf() {
+  const colors = ["#b01217", "#0b6e3b", "#b5400a", "#55289b", "#00616a", "#a5174f", "#2f6bd0"], books = [];
+  let x = 0;
+  for (let i = 0; x < 1600; i++) {
+    const nap = x > 770 && x < 980, width = 34 + (i * 17) % 30, height = nap ? 150 : 165 + (i * 53) % 85, top = 290 - height, color = colors[(i * 3) % 7];
+    books.push(draw("rect", {x, y: top, width, height, rx: 4, fill: color, stroke: "#141414", "stroke-width": 3}));
+    const bands = i % 3 ? [top + 18, top + height - 32] : [top + 30];
+    for (const y of bands) books.push(draw("rect", {x: x + 2, y, width: width - 4, height: 9, fill: "#ffc72e"}));
+    if (i % 3 === 0) books.push(draw("rect", {x: x + width / 2 - 5, y: top + 58, width: 10, height: height - 92, rx: 5, fill: "#fff"}));
+    x += width + (i % 9 === 8 ? 12 : 1);
+  }
+  return draw("svg", {viewBox: "0 0 1600 320", preserveAspectRatio: "xMidYMax slice", class: "shelf", "aria-hidden": "true"}, ...books,
+    draw("use", {href: "#nap", x: 775, y: 42, width: 225, height: 101}), draw("rect", {y: 290, width: 1600, height: 30, fill: "#7a3d10"}), draw("rect", {y: 312, width: 1600, height: 8, fill: "#4a2206"}));
+}
+
+function door(...inside) {
+  show(el("div", {class: "door"}, el("div", {}, el("h1", {}, document.title), inside), shelf()));
+}
+const canUnlock = () => Boolean(globalThis.crypto?.subtle);
+const noLock = () => door(el("p", {}, "This browser cannot open the lock. Use the https link, or a newer browser."));
+
+let books;
+const open = async password => { books = JSON.parse(await unlock(password, BOX)); };
+const linkTo = book => book.subject + "/index.html";
+
+function lockScreen(message = "") {
+  const box = el("input", {type: "password", id: "password", autocomplete: "current-password", autocapitalize: "none", spellcheck: "false"});
+  const keep = el("input", {type: "checkbox", id: "keep", checked: true});
+  const see = el("input", {type: "checkbox", id: "see", onchange: () => { box.type = see.checked ? "text" : "password"; }});
+  const note = el("p", {role: "alert"}, message), button = el("button", {class: "big"}, "Open the books");
+  const submit = async event => {
+    event.preventDefault();
+    if (!box.value.trim()) return;
+    button.disabled = true;
+    note.textContent = "Opening…";
+    try {
+      await open(box.value);
+      savePassword(box.value, keep.checked);
+      const wanted = books.find(b => "#" + b.subject === location.hash);
+      wanted && savedPassword() ? location.replace(linkTo(wanted)) : home();
+    } catch {
+      note.textContent = "That password did not work. Copy all of it again and paste it here. Capitals and small letters are different.";
+      button.disabled = false;
+      box.select();
+    }
+  };
+  door(el("form", {onsubmit: submit}, el("label", {for: "password", class: "name"}, "What is the password?"), box,
+    el("label", {class: "tick"}, see, "Show the password"), el("label", {class: "tick"}, keep, "Remember it on this computer"), note, button));
+  box.focus();
+}
+
+function home() {
+  const shelf = books.map(b => el("a", {class: "book", href: linkTo(b)},
+    el("span", {class: "stand", "aria-hidden": "true"}, el("span", {class: "cover", style: `background:${document.getElementById("cover-" + b.book).dataset.color}`}, picture("cover-" + b.book), el("span", {}, b.name))),
+    el("span", {class: "plank"}), el("span", {class: "name"}, b.name)));
+  show(el("header", {class: "band"}, el("div", {class: "wide hello"}, el("div", {}, el("h1", {}, document.title), el("p", {}, "Pick a subject.")), picture("cat"))),
+    savedPassword() ? null : el("p", {class: "wide", role: "alert"}, "This browser did not save the password, so the books cannot open. Allow this site to save data, then try again."),
+    el("div", {class: "wide books"}, shelf),
+    el("div", {class: "wide foot"}, el("button", {class: "link", onclick: () => { forgetPassword(); history.replaceState(null, "", location.pathname); lockScreen(); }}, "Lock all books")));
+}
+
+if (!canUnlock()) noLock();
+else if (savedPassword()) {
+  door(el("p", {}, "Opening…"));
+  open(savedPassword()).then(home, () => { forgetPassword(); lockScreen("The password has changed. Type the new one."); });
+} else lockScreen();
+</script>
 </body>
 </html>
