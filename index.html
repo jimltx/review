@@ -204,6 +204,8 @@ input[type=checkbox]{width:24px;height:24px;margin:0;accent-color:var(--night);f
 .hello p{font-size:22px}
 .hello{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:end}
 .hello>div:not(.top-tools){padding-block:34px;display:grid;gap:10px}
+.title-row{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.ver{font:600 13px/1.2 ui-monospace,Menlo,Consolas,monospace;opacity:.55;letter-spacing:.02em;user-select:all}
 .hello .doll{width:clamp(130px,25vw,250px)}
 .books{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));row-gap:32px;padding-block:44px 36px}
 .book{display:grid;grid-template-rows:auto 16px auto;text-align:center;color:inherit;text-decoration:none}
@@ -314,7 +316,7 @@ input[type=checkbox]{width:24px;height:24px;margin:0;accent-color:var(--night);f
 </defs></svg>
 <main id="page"><noscript>This page needs JavaScript.</noscript></main>
 <script type="module">
-const BOX = {"rounds": 600000, "salt": "xVZucRO3poJwUGpzPjCXMA==", "iv": "szgduT4WGYFPhBIe", "data": "cV7xPD9i27PwGxK9wcGk7bsmfn/BRQ/he0vCO5/i/0t07h6ezDBx1bw2xVN3atwcgwNRC0rayCUkJcEEuyUoTZE+C/8yvU5kvLl4UV0QGlQ+kID3iFxsO+9kMKoue3d+C257yPQdKiEfJ+7AZgBf7n9VHByZNm3E4LYC+SB1SPc0RvPxnTYGbroAOTlRxmUy0kAC2YBcKEXgDgk4jZTbk5BTRU1QV3nVH/thj0MMjSV9f+gN4GvmjhMHjQlzZtUaye/Jd+Ur2upfEQjft+dkzubBVUVY/nQ="};
+const BOX = {"rounds": 600000, "salt": "wet4kLR5cwlk4esB4j4AEA==", "iv": "SZGx/cSF6AYf0siX", "data": "FJUQ+e8MGtNoa+KVTG9H0pzsRY89hMrfKOlyfdCqp8Sk61EToUNyZi1isVOnORRJoZ55WTmeVJcZKo8wcegr4X87jdITBcQzDx+hsHhWVM+wjrYI//1i2/GrLGPmp/2ohraji1/KV7yhzQp7OvHRU9EgiEkXmFF6Mux86k5WgB+ZEOc0b0cX8Lc3gAxqIsxVYBpOowt8dWqGpYI++2pyfEUY+pH6KU01dwHWHhk4LvkaYtlIH2qaWf8MioxluONs3wh5Bgmpe1VPyrbhviE3FBFyLfDgmfw="};
 // The password lock. tools/build_review.py runs this file with Node to lock the questions,
 // and also puts the same code into the page, where it unlocks them.
 
@@ -2471,7 +2473,9 @@ function home() {
     el("span", {class: "plank"}), el("span", {class: "name"}, b.name)));
   show(el("header", {class: "band"}, el("div", {class: "wide hello"},
       el("div", {class: "hero-strip"},
-        el("h1", {}, document.title),
+        el("div", {class: "title-row"},
+          el("h1", {}, document.title),
+          el("span", {class: "ver", title: "Page version"}, "v1.0.0-d081b00")),
         el("p", {}, "Pick a subject to practise. Learning words earns gold, experience and gear."),
         heroChip(hero),
         el("div", {class: "row"},
