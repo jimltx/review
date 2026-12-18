@@ -62,7 +62,8 @@ input[type=checkbox]{width:24px;height:24px;margin:0;accent-color:var(--night);f
 .tool[data-hint]:hover::after,.tool[data-hint]:focus-visible::after{opacity:1;visibility:visible}
 /* Icons float in the header corner; the cat stays a direct grid child like before. */
 .hello{position:relative;padding-bottom:20px}
-.top-tools{position:absolute;top:16px;right:0;z-index:2;display:flex;flex-direction:row;gap:8px}
+.top-tools{position:absolute;top:16px;right:0;z-index:2;display:flex;flex-direction:row;gap:8px;align-items:center}
+.session-left{font:600 13px/1.2 ui-monospace,Menlo,Consolas,monospace;opacity:.7;letter-spacing:.02em;user-select:none;white-space:nowrap}
 .rpg-nav{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center}
 .back.current{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:6px}
 .hero-strip{display:grid;gap:12px;justify-items:start}
@@ -316,7 +317,7 @@ input[type=checkbox]{width:24px;height:24px;margin:0;accent-color:var(--night);f
 </defs></svg>
 <main id="page"><noscript>This page needs JavaScript.</noscript></main>
 <script type="module">
-const BOX = {"rounds": 600000, "salt": "wet4kLR5cwlk4esB4j4AEA==", "iv": "SZGx/cSF6AYf0siX", "data": "FJUQ+e8MGtNoa+KVTG9H0pzsRY89hMrfKOlyfdCqp8Sk61EToUNyZi1isVOnORRJoZ55WTmeVJcZKo8wcegr4X87jdITBcQzDx+hsHhWVM+wjrYI//1i2/GrLGPmp/2ohraji1/KV7yhzQp7OvHRU9EgiEkXmFF6Mux86k5WgB+ZEOc0b0cX8Lc3gAxqIsxVYBpOowt8dWqGpYI++2pyfEUY+pH6KU01dwHWHhk4LvkaYtlIH2qaWf8MioxluONs3wh5Bgmpe1VPyrbhviE3FBFyLfDgmfw="};
+const BOX = {"rounds": 600000, "salt": "9mlsAYHXpKxTwbQsjQuZ8w==", "iv": "T1tdQKHqLxWatbnQ", "data": "ZoJNFPuIGx/18ahZMY1Yezzp3Zq7Dc94YiAE4lgKw0TfpybdUAVkXUocZeMkbIaVyNXMXAxP7R5hFx6wPYDxZzZeBaYT92XFUNlpT7ZAe34PVGczkOkEw2Vlajw2TUFJ5Hfakndv//kw/4ka3jMjMonwAB7O3ol+x3Uo771cjc9wPFFXtKkb4aYoNgL6FJ2FOnyaxbYiCrVjDvdicKp1jlXQpj1GEHMjbfvj31ksCLl5D/Cp7/u6A0iC1jp9ECugYZJm1Ctl9RgjBCFYv5sUo6AVGqmNM90="};
 // The password lock. tools/build_review.py runs this file with Node to lock the questions,
 // and also puts the same code into the page, where it unlocks them.
 
@@ -1919,6 +1920,133 @@ const canUnlock = () => Boolean(globalThis.crypto?.subtle);
 const noLock = () => door(el("p", {}, "This browser cannot open the lock. Use the https link, or a newer browser."));
 
 
+// 40 minutes of wall time after unlock, then a 20-minute rest.
+// During the rest the site stays closed even with a correct password.
+const SESSION_MS = 40 * 60 * 1000;
+const COOLDOWN_MS = 20 * 60 * 1000;
+const SESSION_ENDS_KEY = "review-session-ends";
+const LOCK_UNTIL_KEY = "review-lock-until";
+
+let _sessionStore = null;
+/** Tests can pass an in-memory store; pages use localStorage. */
+function setSessionStore(store) { _sessionStore = store; }
+function sessionStore() {
+  if (_sessionStore) return _sessionStore;
+  try { return globalThis.localStorage; } catch {
+    return {getItem() { return null; }, setItem() {}, removeItem() {}};
+  }
+}
+
+function _readMs(key) {
+  const n = Number(sessionStore().getItem(key));
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+function _writeMs(key, ms) { sessionStore().setItem(key, String(ms)); }
+function _dropKey(key) { sessionStore().removeItem(key); }
+
+/** { kind: "open"|"cooldown"|"idle"|"expired", leftMs, sessionEnds, lockUntil } — call assertSession to settle expired. */
+function sessionStatus(now = Date.now()) {
+  const lockUntil = _readMs(LOCK_UNTIL_KEY);
+  const sessionEnds = _readMs(SESSION_ENDS_KEY);
+  if (lockUntil > now) return {kind: "cooldown", leftMs: lockUntil - now, lockUntil, sessionEnds};
+  if (sessionEnds > now) return {kind: "open", leftMs: sessionEnds - now, lockUntil, sessionEnds};
+  if (sessionEnds > 0) return {kind: "expired", leftMs: 0, lockUntil, sessionEnds};
+  return {kind: "idle", leftMs: 0, lockUntil: 0, sessionEnds: 0};
+}
+
+/** Clear a finished cooldown; turn an ended session into a cooldown anchored to sessionEnds. */
+function assertSession(now = Date.now()) {
+  const lockUntil = _readMs(LOCK_UNTIL_KEY);
+  if (lockUntil && lockUntil <= now) _dropKey(LOCK_UNTIL_KEY);
+  const sessionEnds = _readMs(SESSION_ENDS_KEY);
+  if (sessionEnds && sessionEnds <= now) {
+    _dropKey(SESSION_ENDS_KEY);
+    const until = sessionEnds + COOLDOWN_MS;
+    if (until > now) _writeMs(LOCK_UNTIL_KEY, until);
+  }
+  return sessionStatus(now);
+}
+
+/** Start a 40m session, or keep one already open. Returns false while in cooldown. */
+function beginSession(now = Date.now()) {
+  const st = assertSession(now);
+  if (st.kind === "cooldown") return false;
+  if (st.kind === "open") return true;
+  _dropKey(LOCK_UNTIL_KEY);
+  _writeMs(SESSION_ENDS_KEY, now + SESSION_MS);
+  return true;
+}
+
+/** End play now and start the 20m rest (used when the live timer hits zero). */
+function enterCooldown(now = Date.now()) {
+  _dropKey(SESSION_ENDS_KEY);
+  _writeMs(LOCK_UNTIL_KEY, now + COOLDOWN_MS);
+  return sessionStatus(now);
+}
+
+function formatSessionLeft(ms) {
+  if (ms <= 0) return "0m left";
+  const mins = Math.ceil(ms / 60000);
+  if (mins > 0) return mins + "m left";
+  return Math.ceil(ms / 1000) + "s left";
+}
+
+function formatCooldownLeft(ms) {
+  const mins = Math.max(1, Math.ceil(ms / 60000));
+  return mins === 1 ? "1 minute" : mins + " minutes";
+}
+
+let _sessionWatch = null;
+/** Call onExpire when the open session becomes a cooldown. Updates .session-left if present. */
+function watchSession(onExpire, everyMs = 15000) {
+  if (_sessionWatch) clearInterval(_sessionWatch);
+  const tick = () => {
+    const st = assertSession();
+    const chip = typeof document !== "undefined" ? document.querySelector(".session-left") : null;
+    if (chip && st.kind === "open") chip.textContent = formatSessionLeft(st.leftMs);
+    if (st.kind === "cooldown") {
+      clearInterval(_sessionWatch);
+      _sessionWatch = null;
+      onExpire(st);
+    }
+  };
+  _sessionWatch = setInterval(tick, everyMs);
+  tick();
+}
+
+function stopWatchSession() {
+  if (_sessionWatch) clearInterval(_sessionWatch);
+  _sessionWatch = null;
+}
+
+/** Quiet chip for the header while a session is open. */
+function sessionChip() {
+  const st = assertSession();
+  if (st.kind !== "open") return null;
+  return el("span", {class: "session-left", title: "Play time left"}, formatSessionLeft(st.leftMs));
+}
+
+/** Full-page rest screen. onReady runs when the cooldown ends (or if already idle). */
+function cooldownScreen(onReady) {
+  stopWatchSession();
+  const paint = () => {
+    const st = assertSession();
+    if (st.kind !== "cooldown") {
+      if (_cooldownWatch) clearInterval(_cooldownWatch);
+      _cooldownWatch = null;
+      onReady();
+      return;
+    }
+    door(
+      el("h2", {}, "Time for a rest"),
+      el("p", {}, "The books are closed for a while. Even the right password cannot open them yet."),
+      el("p", {role: "status"}, "Come back in " + formatCooldownLeft(st.leftMs) + "."));
+  };
+  paint();
+  if (_cooldownWatch) clearInterval(_cooldownWatch);
+  _cooldownWatch = setInterval(paint, 15000);
+}
+let _cooldownWatch = null;
 // Screens and pieces of the hero game, used by landing.html and page.html.
 // Needs shared.js (el, draw, picture, show), rpg.js (the rules) and audio.js.
 // Every action reads the hero fresh and saves at once (withHero), so two open tabs never undo each other.
@@ -2057,7 +2185,8 @@ function testBoostAction() {
 /** Sound, optional extras, and lock — top-right of a header. Local builds also get the test boost. */
 function topTools(lockAction, extra = []) {
   const test = isLocalTest() ? testBoost(testBoostAction) : null;
-  return el("div", {class: "top-tools"}, soundToggle(), test, ...extra.filter(Boolean), lockBooks(lockAction));
+  const time = typeof sessionChip === "function" ? sessionChip() : null;
+  return el("div", {class: "top-tools"}, time, soundToggle(), test, ...extra.filter(Boolean), lockBooks(lockAction));
 }
 
 // ---------------------------------------------------------------- small pieces
@@ -2439,7 +2568,18 @@ let books;
 const open = async password => { books = JSON.parse(await unlock(password, BOX)); };
 const linkTo = book => book.subject + "/index.html";
 
+function afterOpen() {
+  if (!beginSession()) {
+    books = null;
+    return cooldownScreen(boot);
+  }
+  watchSession(() => { books = null; cooldownScreen(boot); });
+  const wanted = books.find(b => "#" + b.subject === location.hash);
+  wanted && savedPassword() ? location.replace(linkTo(wanted)) : route();
+}
+
 function lockScreen(message = "") {
+  if (assertSession().kind === "cooldown") return cooldownScreen(boot);
   const box = el("input", {type: "password", id: "password", autocomplete: "current-password", autocapitalize: "none", spellcheck: "false"});
   const keep = el("input", {type: "checkbox", id: "keep", checked: true});
   const see = el("input", {type: "checkbox", id: "see", onchange: () => { box.type = see.checked ? "text" : "password"; }});
@@ -2447,13 +2587,13 @@ function lockScreen(message = "") {
   const submit = async event => {
     event.preventDefault();
     if (!box.value.trim()) return;
+    if (assertSession().kind === "cooldown") return cooldownScreen(boot);
     button.disabled = true;
     note.textContent = "Opening…";
     try {
       await open(box.value);
       savePassword(box.value, keep.checked);
-      const wanted = books.find(b => "#" + b.subject === location.hash);
-      wanted && savedPassword() ? location.replace(linkTo(wanted)) : route();
+      afterOpen();
     } catch {
       note.textContent = "That password did not work. Copy all of it again and paste it here. Capitals and small letters are different.";
       button.disabled = false;
@@ -2463,6 +2603,15 @@ function lockScreen(message = "") {
   door(el("form", {onsubmit: submit}, el("label", {for: "password", class: "name"}, "What is the password?"), box,
     el("label", {class: "tick"}, see, "Show the password"), el("label", {class: "tick"}, keep, "Remember it on this computer"), note, button));
   box.focus();
+}
+
+function boot() {
+  if (!canUnlock()) return noLock();
+  if (assertSession().kind === "cooldown") return cooldownScreen(boot);
+  if (savedPassword()) {
+    door(el("p", {}, "Opening…"));
+    open(savedPassword()).then(afterOpen, () => { forgetPassword(); lockScreen("The password has changed. Type the new one."); });
+  } else lockScreen();
 }
 
 function home() {
@@ -2475,7 +2624,7 @@ function home() {
       el("div", {class: "hero-strip"},
         el("div", {class: "title-row"},
           el("h1", {}, document.title),
-          el("span", {class: "ver", title: "Page version"}, "v1.0.0-d081b00")),
+          el("span", {class: "ver", title: "Page version"}, "v1.0.1-1234e06")),
         el("p", {}, "Pick a subject to practise. Learning words earns gold, experience and gear."),
         heroChip(hero),
         el("div", {class: "row"},
@@ -2495,11 +2644,7 @@ function route() {
 
 addEventListener("hashchange", () => { if (books) route(); });
 
-if (!canUnlock()) noLock();
-else if (savedPassword()) {
-  door(el("p", {}, "Opening…"));
-  open(savedPassword()).then(route, () => { forgetPassword(); lockScreen("The password has changed. Type the new one."); });
-} else lockScreen();
+boot();
 </script>
 </body>
 </html>
