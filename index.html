@@ -309,7 +309,7 @@ input[type=checkbox]{width:24px;height:24px;margin:0;accent-color:var(--night);f
 </defs></svg>
 <main id="page"><noscript>This page needs JavaScript.</noscript></main>
 <script type="module">
-const BOX = {"rounds": 600000, "salt": "aQi5g860pce4XOmGsreh/Q==", "iv": "Ktv1bFVNcN4TazZH", "data": "wy3FUlcavh1BK+Dh6UAl0eo3w55jdVcSn1UhIy5rvat9WOXAbX9nI+96HHhYo8wvayDjNh/UXC3qr1SZUClXJKzBvoYhnnjWVz5h/vqOZ2J3aARcOvg61e/rLAk7FWfzmqjBVySXXDb7AwCwjCE01t/Xj07vmw0xIkQkIavi5F1UnkENvvYzgcGtA6ink2nSBvBwgMCqOc3Z8dt/Wf2cTc7UjiCVSGwRCZ6TqaCJ1NRdRNS104WwmtMpPqmsOpXOxCq7wl7gncbEFydC9gaedds8YlxJwzk="};
+const BOX = {"rounds": 600000, "salt": "dFaQvk6hNlakLFp1qFBY/w==", "iv": "mTyR8Skwu0GxjykJ", "data": "3rQzijaUbt/kw0CTumC1ZNO61Ux3g777irMRb4xO3ZRGr7nKnVW+7HpkHQM2S5qdw4g/NNkbpBinaW34Qc2sJ4+dJhi5MY7YqtCqwv0SUiZRlFqqK62R1aNgbbyy+kspenjdLhPO8XIJITxWR7vWH88zhaJaKgOtJg8G+YngVYhSWg8ml/ZBnPoTSS+AMGPK98eBWzG7usKD5bCxCkmxK6mddJ7axLVD0YuHU+yo9UxQYL6v9oAQwxKPGZCSuB57SgJTcmmZEWkUCkvMY6axSbHyMGI8i2U="};
 // The password lock. tools/build_review.py runs this file with Node to lock the questions,
 // and also puts the same code into the page, where it unlocks them.
 
@@ -1813,7 +1813,7 @@ function _bossStep(ctx, dest, theme, t, i, step, stepsPerBar, note) {
 // Used by page.html and landing.html. tools/build_review.py puts it into both.
 const page = document.getElementById("page");
 
-// Children can be text, elements or nothing. All text goes in as text, never as HTML.
+// Children can be text, elements, nothing, or lists of these (lists inside lists too). All text goes in as text, never as HTML.
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
   for (const [name, value] of Object.entries(props)) {
@@ -1821,7 +1821,7 @@ function el(tag, props = {}, ...children) {
     else if (value === true) node.setAttribute(name, "");
     else if (value !== false && value != null) node.setAttribute(name, value);
   }
-  node.append(...children.flat().filter(c => c != null && c !== false));
+  node.append(...children.flat(Infinity).filter(c => c != null && c !== false));
   return node;
 }
 const show = (...children) => { page.replaceChildren(...children.filter(Boolean)); scrollTo(0, 0); };
