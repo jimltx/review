@@ -314,7 +314,7 @@ input[type=checkbox]{width:24px;height:24px;margin:0;accent-color:var(--night);f
 </defs></svg>
 <main id="page"><noscript>This page needs JavaScript.</noscript></main>
 <script type="module">
-const BOX = {"rounds": 600000, "salt": "FMLxdD6S86XSa+dmzzP5kw==", "iv": "WEfoEFe9qon2rRCA", "data": "y30msapDjZl9+SPHNbi9+wGrGfM4c54ZaskKR/EuLBrjsWAiJRY+CBNL11k7gljZzrYhHP1i9/CSwQYiSFPfp8SJRR44rMpL+atAdTGREhlmgsUj/fhDY9uf0OULEcrgxj9phmkaX2yeSzjeyslHp4kLB0eSsJWugrXghzLdrnljocOEF/wX9PvkO1gcxvGhxe75boYR+3gD2Gn3ABSzO9RhOj8E7pMThhf3Wdf9HZJQQ7igR6qrLnZzN3ZheTVPjBUdZi6KOsOB3tUrpAUPYWiPINOwhHI="};
+const BOX = {"rounds": 600000, "salt": "xVZucRO3poJwUGpzPjCXMA==", "iv": "szgduT4WGYFPhBIe", "data": "cV7xPD9i27PwGxK9wcGk7bsmfn/BRQ/he0vCO5/i/0t07h6ezDBx1bw2xVN3atwcgwNRC0rayCUkJcEEuyUoTZE+C/8yvU5kvLl4UV0QGlQ+kID3iFxsO+9kMKoue3d+C257yPQdKiEfJ+7AZgBf7n9VHByZNm3E4LYC+SB1SPc0RvPxnTYGbroAOTlRxmUy0kAC2YBcKEXgDgk4jZTbk5BTRU1QV3nVH/thj0MMjSV9f+gN4GvmjhMHjQlzZtUaye/Jd+Ur2upfEQjft+dkzubBVUVY/nQ="};
 // The password lock. tools/build_review.py runs this file with Node to lock the questions,
 // and also puts the same code into the page, where it unlocks them.
 
@@ -374,8 +374,9 @@ const STAT_TEXT = {
 const POWER_KEYS = ["firstStrike", "secondWind", "momentum", "lastStand", "mirror", "scholar", "bonusDrop"];
 const STAT_CAPS = {crit: 50, block: 50, mirror: 50, bonusDrop: 100};
 
-// Rewards. A word pays the first-learn prize once, ever. Every 10 new words drops an item.
-const LEARN = {firstExp: 20, firstGold: 8, reviewExp: 6, reviewGold: 3, milestone: 10};
+// Rewards. A word pays the first-learn prize once, ever. Due reviews pay; re-learning after a miss does not.
+// Later spaced reviews (higher step) pay a little more. Every 10 new words drops an item.
+const LEARN = {firstExp: 20, firstGold: 8, reviewExp: 6, reviewGold: 3, milestone: 10, reviewStepBonus: 0.2};
 
 // Quality chances in percent, checked from unique down to superior, like Diablo II.
 const DROP_ODDS = {
@@ -937,14 +938,20 @@ function fightAnswer(fight, right, rng = RNG) {
 }
 
 /**
- * Pay for a won fight. The first win on each difficulty always drops loot; after that a boss drops
- * loot once a day. Returns {exp, gold, items, first, leveled}.
+ * Pay for a won fight. The first win pays in full. Same-day repeats pay nothing (no grind faucet).
+ * On a later day, a repeat pays a little and may drop loot once that day.
+ * Returns {exp, gold, items, first, lootToday, leveled}.
  */
 function rewardBossWin(hero, key, diffId, bossKind, ilvl, rng = RNG, today = dayNumber()) {
   const d = difficulty(diffId);
   const record = hero.bosses[key] ||= {};
   record.looted ||= {};
   const first = !record[d.id];
+  const beatenToday = record[d.id] === today;
+  // Same-day re-fight of an already-beaten difficulty: no exp, gold or loot.
+  if (!first && beatenToday) {
+    return {exp: 0, gold: 0, items: [], first: false, lootToday: false, leveled: false};
+  }
   const lootToday = first || record.looted[d.id] !== today;
   const s = heroStats(hero);
   const before = heroLevel(hero);
@@ -962,7 +969,7 @@ function rewardBossWin(hero, key, diffId, bossKind, ilvl, rng = RNG, today = day
     }
     record.looted[d.id] = today;
   }
-  record[d.id] ||= today;
+  record[d.id] = today;
   addToStash(hero, items);
   return {exp, gold, items, first, lootToday, leveled: heroLevel(hero) > before};
 }
@@ -979,16 +986,30 @@ function addToStash(hero, items) {
 
 /**
  * Pay for a right answer that learned a word for the first time, or brought a due word back.
- * The first-learn prize is paid once for each word, ever; learning it again after a miss pays like a review.
+ * The first-learn prize is paid once for each word, ever. Re-learning after a miss pays nothing.
+ * Due reviews pay review rates; higher step (later gaps) pays a little more.
+ * kind is "first" or "review". step is the remember count before this success (for review scaling).
  * Returns {exp, gold, items, leveled}.
  */
-function rewardLearn(hero, subject, itemId, kind, rng = RNG) {
+function rewardLearn(hero, subject, itemId, kind, rng = RNG, step = 0) {
   const s = heroStats(hero);
   const before = heroLevel(hero);
   const key = subject + "::" + itemId;
   const firstEver = kind === "first" && !hero.paid[key];
-  let exp = firstEver ? LEARN.firstExp + s.scholar : LEARN.reviewExp;
-  let gold = firstEver ? LEARN.firstGold : LEARN.reviewGold;
+  // Miss-reset re-learn: kind "first" but already paid — no gold or exp.
+  if (!firstEver && kind !== "review") {
+    return {exp: 0, gold: 0, items: [], leveled: false};
+  }
+  let exp, gold;
+  if (firstEver) {
+    exp = LEARN.firstExp + s.scholar;
+    gold = LEARN.firstGold;
+  } else {
+    // step 0–1 ≈ early reviews; later spaced successes boost pay up to +80%.
+    const boost = 1 + LEARN.reviewStepBonus * Math.min(Math.max(step, 0), 4);
+    exp = LEARN.reviewExp * boost;
+    gold = LEARN.reviewGold * boost;
+  }
   exp = Math.round(exp * (1 + s.wisdom / 100));
   gold = Math.round(gold * (1 + s.goldFind / 100));
   hero.exp += exp;
@@ -1005,7 +1026,10 @@ function rewardLearn(hero, subject, itemId, kind, rng = RNG) {
   return {exp, gold, items, leveled: heroLevel(hero) > before};
 }
 
-/** Once a day, finishing a round drops an item. Returns the item or null. */
+/**
+ * Once a day, finishing a round that earned study pay drops an item.
+ * Call only when the round paid at least some exp or gold (first learn or due review).
+ */
 function dailyDrop(hero, rng = RNG, today = dayNumber()) {
   if (hero.lastDaily === today) return null;
   hero.lastDaily = today;
