@@ -55,13 +55,19 @@ input[type=checkbox]{width:24px;height:24px;margin:0;accent-color:var(--night);f
 .xp{display:block;width:120px;height:14px;border:2px solid var(--ink);border-radius:99px;overflow:hidden;background:#fff}
 .xp i{display:block;height:100%;background:var(--gold)}
 .chip-num b{font-variant-numeric:tabular-nums}
-.sound{min-height:44px;padding:8px 16px;border-radius:999px;font-weight:700;border:3px solid var(--ink);background:#fff;color:var(--ink)}
-.sound[aria-pressed=true]{background:var(--gold)}
+.tool{position:relative;min-height:44px;min-width:44px;padding:8px;border-radius:999px;border:3px solid var(--ink);background:#fff;color:var(--ink);display:inline-flex;align-items:center;justify-content:center;line-height:0}
+.tool[aria-pressed=true]{background:var(--gold)}
+.tool-icon{width:22px;height:22px;display:block}
+.tool[data-hint]::after{content:attr(data-hint);position:absolute;top:calc(100% + 8px);right:0;z-index:5;white-space:nowrap;background:#fff;color:var(--ink);border:2px solid var(--ink);border-radius:8px;padding:6px 10px;font:600 14px/1.2 "Avenir Next","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;opacity:0;visibility:hidden;pointer-events:none}
+.tool[data-hint]:hover::after,.tool[data-hint]:focus-visible::after{opacity:1;visibility:visible}
+/* Icons float in the header corner; the cat stays a direct grid child like before. */
+.hello{position:relative;padding-bottom:20px}
+.top-tools{position:absolute;top:16px;right:0;z-index:2;display:flex;flex-direction:row;gap:8px}
 .rpg-nav{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center}
 .back.current{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:6px}
 .hero-strip{display:grid;gap:12px;justify-items:start}
-.rpg-head>div{display:grid;gap:12px;justify-items:start}
-.doll{width:clamp(140px,24vw,260px)}
+.rpg-head>div:not(.top-tools){display:grid;gap:12px;justify-items:start}
+.doll{width:clamp(140px,24vw,260px);overflow:visible}
 .rpg-note{font-weight:700;padding:10px 14px;border:3px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);margin:0}
 .rpg-note.bad{border-color:var(--no)}
 .rpg-note.good{border-color:var(--yes)}
@@ -197,9 +203,8 @@ input[type=checkbox]{width:24px;height:24px;margin:0;accent-color:var(--night);f
 .wide{max-width:960px}
 .hello p{font-size:22px}
 .hello{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:end}
-.hello>div{padding-block:34px;display:grid;gap:10px}
-.hello svg{width:clamp(130px,25vw,250px)}
-.foot{padding-bottom:30px}
+.hello>div:not(.top-tools){padding-block:34px;display:grid;gap:10px}
+.hello .doll{width:clamp(130px,25vw,250px)}
 .books{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));row-gap:32px;padding-block:44px 36px}
 .book{display:grid;grid-template-rows:auto 16px auto;text-align:center;color:inherit;text-decoration:none}
 .stand{padding:0 clamp(10px,3vw,30px);display:grid}
@@ -210,7 +215,7 @@ input[type=checkbox]{width:24px;height:24px;margin:0;accent-color:var(--night);f
 .book .name{padding:12px 4px 0;font-weight:700;font-size:22px;line-height:1.25;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:5px}
 .book:hover .cover{box-shadow:0 0 0 4px var(--gold),0 0 0 8px #141414}
 .book:focus-visible{outline:4px solid var(--ink);outline-offset:6px}
-@media(max-width:600px){.wide{padding-inline:16px}.hello{gap:8px}.hello>div{padding-block:24px}.books{grid-template-columns:repeat(2,minmax(0,1fr));padding-block:30px 40px;row-gap:26px}.book .name{font-size:20px}}
+@media(max-width:600px){.wide{padding-inline:16px}.hello{gap:8px}.hello>div:not(.top-tools){padding-block:24px}.books{grid-template-columns:repeat(2,minmax(0,1fr));padding-block:30px 40px;row-gap:26px}.book .name{font-size:20px}}
 </style>
 </head>
 <body>
@@ -309,7 +314,7 @@ input[type=checkbox]{width:24px;height:24px;margin:0;accent-color:var(--night);f
 </defs></svg>
 <main id="page"><noscript>This page needs JavaScript.</noscript></main>
 <script type="module">
-const BOX = {"rounds": 600000, "salt": "dFaQvk6hNlakLFp1qFBY/w==", "iv": "mTyR8Skwu0GxjykJ", "data": "3rQzijaUbt/kw0CTumC1ZNO61Ux3g777irMRb4xO3ZRGr7nKnVW+7HpkHQM2S5qdw4g/NNkbpBinaW34Qc2sJ4+dJhi5MY7YqtCqwv0SUiZRlFqqK62R1aNgbbyy+kspenjdLhPO8XIJITxWR7vWH88zhaJaKgOtJg8G+YngVYhSWg8ml/ZBnPoTSS+AMGPK98eBWzG7usKD5bCxCkmxK6mddJ7axLVD0YuHU+yo9UxQYL6v9oAQwxKPGZCSuB57SgJTcmmZEWkUCkvMY6axSbHyMGI8i2U="};
+const BOX = {"rounds": 600000, "salt": "FMLxdD6S86XSa+dmzzP5kw==", "iv": "WEfoEFe9qon2rRCA", "data": "y30msapDjZl9+SPHNbi9+wGrGfM4c54ZaskKR/EuLBrjsWAiJRY+CBNL11k7gljZzrYhHP1i9/CSwQYiSFPfp8SJRR44rMpL+atAdTGREhlmgsUj/fhDY9uf0OULEcrgxj9phmkaX2yeSzjeyslHp4kLB0eSsJWugrXghzLdrnljocOEF/wX9PvkO1gcxvGhxe75boYR+3gD2Gn3ABSzO9RhOj8E7pMThhf3Wdf9HZJQQ7igR6qrLnZzN3ZheTVPjBUdZi6KOsOB3tUrpAUPYWiPINOwhHI="};
 // The password lock. tools/build_review.py runs this file with Node to lock the questions,
 // and also puts the same code into the page, where it unlocks them.
 
@@ -1938,12 +1943,31 @@ for (const type of ["pointerdown", "keydown"]) {
   }, {once: true, capture: true});
 }
 
+/** Speaker icon like a browser tab: waves when on, a slash when off. */
+function speakerIcon(off) {
+  const parts = [
+    draw("path", {d: "M4 9h4l5-4v14l-5-4H4z", fill: "currentColor", stroke: "currentColor", "stroke-width": "1.5", "stroke-linejoin": "round"}),
+  ];
+  if (off) {
+    parts.push(draw("path", {d: "M15 8l7 8M22 8l-7 8", fill: "none", stroke: "currentColor", "stroke-width": "2.5", "stroke-linecap": "round"}));
+  } else {
+    parts.push(
+      draw("path", {d: "M15 9.5a4 4 0 0 1 0 5", fill: "none", stroke: "currentColor", "stroke-width": "2.5", "stroke-linecap": "round"}),
+      draw("path", {d: "M17.5 7a7 7 0 0 1 0 10", fill: "none", stroke: "currentColor", "stroke-width": "2.5", "stroke-linecap": "round"}));
+  }
+  return draw("svg", {viewBox: "0 0 24 24", class: "tool-icon", "aria-hidden": "true"}, ...parts);
+}
+
 function soundToggle() {
-  const button = el("button", {class: "sound", type: "button"});
+  const button = el("button", {class: "tool", type: "button"});
   const paint = () => {
     const off = typeof audioMuted !== "function" || audioMuted();
-    button.textContent = off ? "Sound: off" : "Sound: on";
+    // Icon shows status; hint says what a click will do (same idea as "Lock all books").
+    const hint = off ? "Turn sound on" : "Turn sound off";
+    button.replaceChildren(speakerIcon(off));
     button.setAttribute("aria-pressed", off ? "false" : "true");
+    button.setAttribute("aria-label", hint);
+    button.setAttribute("data-hint", hint);
   };
   button.addEventListener("click", () => {
     try {
@@ -1954,6 +1978,60 @@ function soundToggle() {
   });
   paint();
   return button;
+}
+
+/** Open padlock: books are unlocked; click to lock them again. */
+function lockIcon() {
+  return draw("svg", {viewBox: "0 0 24 24", class: "tool-icon", "aria-hidden": "true"},
+    draw("rect", {x: "5", y: "10", width: "14", height: "11", rx: "2", fill: "currentColor"}),
+    // Shackle open on the right: current state is unlocked.
+    draw("path", {d: "M8 10V7a4 4 0 0 1 8 0", fill: "none", stroke: "currentColor", "stroke-width": "2.5", "stroke-linecap": "round"}),
+    draw("circle", {cx: "12", cy: "15", r: "1.6", fill: "#fff"}));
+}
+
+/** Round lock button. onclick forgets the password and shows the lock screen again. */
+function lockBooks(onclick) {
+  const hint = "Lock all books";
+  return el("button", {
+    class: "tool", type: "button",
+    "aria-label": hint, "data-hint": hint,
+    onclick,
+  }, lockIcon());
+}
+
+/** Flask icon: local-only test boost for gold, shards and experience. */
+function testBoostIcon() {
+  return draw("svg", {viewBox: "0 0 24 24", class: "tool-icon", "aria-hidden": "true"},
+    draw("path", {d: "M9 3h6M10 3v6L5.5 17a3.2 3.2 0 0 0 2.8 4.5h7.4a3.2 3.2 0 0 0 2.8-4.5L14 9V3", fill: "none", stroke: "currentColor", "stroke-width": "2.5", "stroke-linejoin": "round", "stroke-linecap": "round"}),
+    draw("path", {d: "M8 15h8", fill: "none", stroke: "currentColor", "stroke-width": "2.5", "stroke-linecap": "round"}));
+}
+
+/** Local-only round button that adds test gold, shards and experience. */
+function testBoost(onclick) {
+  const hint = "Test: add gold, shards, exp";
+  return el("button", {
+    class: "tool", type: "button",
+    "aria-label": hint, "data-hint": hint,
+    onclick,
+  }, testBoostIcon());
+}
+
+/** Local-only: add gold, shards and experience, then refresh the current screen. */
+function testBoostAction() {
+  withHero(h => { h.gold += 5000; h.shards += 100; h.exp += 2000; });
+  try { sfx("coins", {amount: 5000}); } catch {}
+  // Prefer a full redraw of whatever screen is open.
+  if (location.hash === "#hero" && typeof heroScreen === "function") heroScreen();
+  else if (location.hash === "#shop" && typeof shopScreen === "function") shopScreen();
+  else if (typeof route === "function") route();
+  else if (typeof home === "function") home();
+  else location.reload();
+}
+
+/** Sound, optional extras, and lock — top-right of a header. Local builds also get the test boost. */
+function topTools(lockAction, extra = []) {
+  const test = isLocalTest() ? testBoost(testBoostAction) : null;
+  return el("div", {class: "top-tools"}, soundToggle(), test, ...extra.filter(Boolean), lockBooks(lockAction));
 }
 
 // ---------------------------------------------------------------- small pieces
@@ -2156,7 +2234,15 @@ function note(kind, text) {
 
 function nav(active) {
   const link = (href, label, id) => el("a", {class: "back" + (active === id ? " current" : ""), href, "aria-current": active === id ? "page" : null}, label);
-  return el("nav", {class: "rpg-nav", "aria-label": "Hero pages"}, link("#", "‹ Books", "books"), link("#hero", "Hero", "hero"), link("#shop", "Shop", "shop"), soundToggle());
+  return el("nav", {class: "rpg-nav", "aria-label": "Hero pages"}, link("#", "‹ Books", "books"), link("#hero", "Hero", "hero"), link("#shop", "Shop", "shop"));
+}
+
+/** Forget the password and show the landing lock screen again. */
+function lockLanding() {
+  try { forgetPassword(); } catch {}
+  history.replaceState(null, "", location.pathname);
+  if (typeof lockScreen === "function") lockScreen();
+  else location.reload();
 }
 
 const isLocalTest = () => ["localhost", "127.0.0.1", "[::1]", ""].includes(location.hostname);
@@ -2258,9 +2344,9 @@ function heroScreen() {
   }
 
   show(el("header", {class: "band"}, el("div", {class: "wide hello rpg-head"},
-      el("div", {}, nav("hero"), el("h1", {}, "Hero"), heroChip(hero),
-        isLocalTest() ? el("button", {class: "link", onclick: () => act(h => { h.gold += 5000; h.shards += 100; h.exp += 2000; return {say: "Test only: gold, shards and experience added."}; }, [["coins", {amount: 5000}]])}, "Test: add gold, shards, exp") : null),
-      paperDoll(hero))),
+      el("div", {}, nav("hero"), el("h1", {}, "Hero"), heroChip(hero)),
+      paperDoll(hero),
+      topTools(lockLanding))),
     el("div", {class: "wide rpg-body"},
       el("section", {class: "gear"}, el("h2", {}, "Worn gear"),
         el("div", {class: "gear-grid"}, GEAR_SLOTS.map(slotButton)),
@@ -2311,7 +2397,9 @@ function shopScreen() {
     }}, `Buy for ${fmt(itemValue(chosen))} gold`))) : null;
 
   show(el("header", {class: "band"}, el("div", {class: "wide hello rpg-head"},
-      el("div", {}, nav("shop"), el("h1", {}, "Shop"), heroChip(hero)), paperDoll(hero))),
+      el("div", {}, nav("shop"), el("h1", {}, "Shop"), heroChip(hero)),
+      paperDoll(hero),
+      topTools(lockLanding))),
     el("div", {class: "wide rpg-body shop"},
       el("section", {}, el("h2", {}, "The smith"),
         el("p", {}, `Choose a slot and the smith makes a piece for it, at your level. It could be plain, magic, rare, or even a set or unique item. ${fmt(price)} gold each.`),
@@ -2364,12 +2452,11 @@ function home() {
         heroChip(hero),
         el("div", {class: "row"},
           el("a", {class: "big gold", href: "#hero"}, "Hero"),
-          el("a", {class: "big", href: "#shop"}, "Shop"),
-          soundToggle())),
-      paperDoll(hero))),
+          el("a", {class: "big", href: "#shop"}, "Shop"))),
+      paperDoll(hero),
+      topTools(lockLanding))),
     savedPassword() ? null : el("p", {class: "wide", role: "alert"}, "This browser did not save the password, so the books cannot open. Allow this site to save data, then try again."),
-    el("div", {class: "wide books"}, shelf),
-    el("div", {class: "wide foot"}, el("button", {class: "link", onclick: () => { forgetPassword(); history.replaceState(null, "", location.pathname); lockScreen(); }}, "Lock all books")));
+    el("div", {class: "wide books"}, shelf));
 }
 
 function route() {
