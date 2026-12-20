@@ -319,7 +319,7 @@ input[type=checkbox]{width:24px;height:24px;margin:0;accent-color:var(--night);f
 </defs></svg>
 <main id="page"><noscript>This page needs JavaScript.</noscript></main>
 <script type="module">
-const BOX = {"rounds": 600000, "salt": "1LWqd5R4/sCWBHQYfUxN7A==", "iv": "pwwCsYG1JrBosUju", "data": "GqyeTwDHA9fPLcpjtsj8uX6l2fqnJhfGLksFEA+188MTkm89n/PyqBXCIGjLRNo+jVJplWWf2pFrWk9S1PVX28TFjngT/6oEDuNdioY/pBMYnkl44sMczzl5S9M3Dy0vWehrZbM1jZw8o6whCUhUOx75GIhe4cABdfxRcb+uxWhvW3YWUNStiX+kH/1tkWfUnua6QRI4Sxdg4kG94T5bHbohCdnihJJw72mo/1WDzS+21V2EZe8/192s7TQKfzwSlaaHC90o+cMHca3JZPzuAMQGPICN9To="};
+const BOX = {"rounds": 600000, "salt": "ROxm8BH3eb9upI0z3q4v2g==", "iv": "N8877pslnrypZVBi", "data": "6i3C6nIPV8jN8i6iD8QxWmyTPZvpjQEafk9EyNxXsWLOpw3veaMsdsXZ0758KI/b4McGrl/DxgwJESug8Lwl6P37x7c+jqhDJZoAm8Ff5bRX7Sf2Fvxpg6SivxEJIdAthm78G3ShlYUqMbYTiymRjo/ILMi10lOBIJuXGpkpkfwV0ZS+xON5URn/FdF5Ldr6heg4GK6NdY37GFFLYhjjS61op25s8ONeWVnlUZYGBtJUHUoLLNpU4dWa1+MHXk39WQMeIVI2X15cRJgqPCor/k1CoLoHPCU="};
 // The password lock. tools/build_review.py runs this file with Node to lock the questions,
 // and also puts the same code into the page, where it unlocks them.
 
@@ -400,6 +400,8 @@ const DIFFICULTIES = [
     odds: {legendary: 1.0, unique: 15, set: 20, rare: 60, magic: 100}},
 ];
 const COMBO_STEP = 10;
+// A fight with no miss at all, cleanup included: a quarter more exp and gold, and better odds on the loot.
+const FLAWLESS = {pay: 1.25, magicFind: 50};
 const SALVAGE_SHARDS = {plain: 1, superior: 1, magic: 2, rare: 4, set: 6, unique: 8, legendary: 12};
 const REFORGE_COST = {magic: {shards: 3, gold: 20}, rare: {shards: 8, gold: 60}};
 const UPGRADE_COST = {2: {shards: 20, gold: 200}, 3: {shards: 40, gold: 600}};
@@ -911,30 +913,72 @@ function bossStats(unitIndex, diffId, questions, unitCount = 10) {
   return {level, hp, hit, questions: Math.min(d.questions, Math.max(1, questions || d.questions))};
 }
 
-/** Which bosses this hero may fight for a unit: [{id, open, beaten}] for each difficulty. */
+/**
+ * Which bosses this hero may fight for a unit: [{id, open, beaten}] for each difficulty.
+ * `unlocked` is whether enough of the unit is learned. A difficulty that was beaten stays open even when
+ * misses have pulled the unit back under that line: only a new difficulty needs the unit to be learned.
+ */
 function bossLadder(hero, key, unlocked) {
   const record = hero.bosses[key] || {};
   return DIFFICULTIES.map((d, i) => ({
     id: d.id, label: d.label, beaten: Boolean(record[d.id]),
-    open: unlocked && (i === 0 || Boolean(record[DIFFICULTIES[i - 1].id])),
+    open: (unlocked || Boolean(record[d.id])) && (i === 0 || Boolean(record[DIFFICULTIES[i - 1].id])),
   }));
+}
+
+/**
+ * Choose the questions of a fight from a unit's pool, by how well each is remembered.
+ * `memory[id]` is {need, step, due} as the page keeps it. In order of use: questions still being learned
+ * (every miss lands here), then due reviews, then the rest that are remembered, and unseen ones last.
+ * A quarter of the fight, at least, is questions that are known well, so strong material is revisited too.
+ * Returns up to `count` items in a random order.
+ */
+function pickFightQuestions(pool, memory, count, today, rng = RNG) {
+  const mix = list => {
+    const out = [...list];
+    for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
+    return out;
+  };
+  const weak = [], due = [], solid = [], unseen = [];
+  for (const item of pool) {
+    const m = memory[item.id];
+    if (!m) unseen.push(item);
+    else if (m.need > 0) weak.push(item);
+    else if (m.due <= today) due.push(item);
+    else solid.push(item);
+  }
+  const first = [...mix(weak), ...mix(due)], known = mix(solid);
+  const reserve = Math.min(known.length, Math.floor(count / 4));
+  const chosen = [...first.slice(0, Math.max(0, count - reserve)), ...known.slice(0, reserve)];
+  const left = [...first.slice(Math.max(0, count - reserve)), ...known.slice(reserve), ...mix(unseen)];
+  return mix([...chosen, ...left.slice(0, Math.max(0, count - chosen.length))]);
 }
 
 function newFight(hero, boss) {
   const stats = heroStats(hero);
   return {
     stats, boss, heroHp: stats.hp, heroMax: stats.hp, bossHp: boss.hp, bossMax: boss.hp,
-    asked: 0, streak: 0, hits: 0, usedSecondWind: false, landedHit: false, over: false, won: false, beats: [],
+    asked: 0, streak: 0, hits: 0, misses: 0, usedSecondWind: false, landedHit: false,
+    won: false, knockedOut: false, over: false, beats: [],
   };
 }
 
-/** Play one answer. Returns the beat: who hit whom, for how much, and what happened. */
+/**
+ * Play one answer. Returns the beat: who hit whom, for how much, and what happened.
+ *
+ * Every question of a fight is asked, whatever the gear: the fight is over only when the last one is answered.
+ * `won` is set the moment the boss reaches 0 HP and `knockedOut` the moment the hero does. After either, the
+ * rest are "cleanup" (boss down) or "practice" (hero down) answers: nobody is hurt, but a miss still counts.
+ */
 function fightAnswer(fight, right, rng = RNG) {
   if (fight.over) return null;
   const s = fight.stats, b = fight.boss;
   fight.asked += 1;
-  const beat = {right, damage: 0, crit: false, blocked: false, mirrored: false, thorns: 0, healed: 0, saved: false, hit: 0};
-  if (right) {
+  const phase = fight.won ? "cleanup" : fight.knockedOut ? "practice" : "fight";
+  const beat = {right, phase, bossFell: false, damage: 0, crit: false, blocked: false, mirrored: false, thorns: 0, healed: 0, saved: false, hit: 0};
+  if (phase !== "fight") {
+    if (right) { fight.streak += 1; fight.hits += 1; } else { fight.streak = 0; fight.misses += 1; }
+  } else if (right) {
     fight.streak += 1;
     fight.hits += 1;
     let dmg = rollInt(s.dmgMin, s.dmgMax, rng);
@@ -953,6 +997,7 @@ function fightAnswer(fight, right, rng = RNG) {
     }
   } else {
     fight.streak = 0;
+    fight.misses += 1;
     if (rng() * 100 < s.block) beat.blocked = true;
     else if (rng() * 100 < s.mirror) {
       // Damage sent back never finishes a boss: only right answers win a fight.
@@ -977,17 +1022,21 @@ function fightAnswer(fight, right, rng = RNG) {
   beat.heroHp = fight.heroHp;
   beat.bossHp = fight.bossHp;
   fight.beats.push(beat);
-  if (fight.bossHp <= 0) Object.assign(fight, {over: true, won: true});
-  else if (fight.heroHp <= 0 || fight.asked >= fight.boss.questions) Object.assign(fight, {over: true, won: false});
+  if (phase === "fight") {
+    if (fight.bossHp <= 0) { fight.won = true; beat.bossFell = true; }
+    else if (fight.heroHp <= 0) fight.knockedOut = true;
+  }
+  if (fight.asked >= fight.boss.questions) fight.over = true;
   return beat;
 }
 
 /**
  * Pay for a won fight. The first win pays in full. Same-day repeats pay nothing (no grind faucet).
  * On a later day, a repeat pays a little and may drop loot once that day.
- * Returns {exp, gold, items, first, lootToday, leveled}.
+ * `flawless` (no miss in the whole fight, cleanup included) adds FLAWLESS.pay to exp and gold, and FLAWLESS.magicFind to the loot rolls.
+ * Returns {exp, gold, items, first, lootToday, leveled, flawless}.
  */
-function rewardBossWin(hero, key, diffId, bossKind, ilvl, rng = RNG, today = dayNumber()) {
+function rewardBossWin(hero, key, diffId, bossKind, ilvl, rng = RNG, today = dayNumber(), flawless = false) {
   const d = difficulty(diffId);
   const record = hero.bosses[key] ||= {};
   record.looted ||= {};
@@ -995,13 +1044,14 @@ function rewardBossWin(hero, key, diffId, bossKind, ilvl, rng = RNG, today = day
   const beatenToday = record[d.id] === today;
   // Same-day re-fight of an already-beaten difficulty: no exp, gold or loot.
   if (!first && beatenToday) {
-    return {exp: 0, gold: 0, items: [], first: false, lootToday: false, leveled: false};
+    return {exp: 0, gold: 0, items: [], first: false, lootToday: false, leveled: false, flawless: false};
   }
   const lootToday = first || record.looted[d.id] !== today;
   const s = heroStats(hero);
   const before = heroLevel(hero);
-  const exp = Math.round((first ? d.exp : d.exp / 5) * (1 + s.wisdom / 100));
-  const gold = Math.round((first ? d.gold : d.gold / 3) * (1 + s.goldFind / 100));
+  const bonus = flawless ? FLAWLESS.pay : 1;
+  const exp = Math.round((first ? d.exp : d.exp / 5) * (1 + s.wisdom / 100) * bonus);
+  const gold = Math.round((first ? d.gold : d.gold / 3) * (1 + s.goldFind / 100) * bonus);
   hero.exp += exp;
   hero.gold += gold;
   const items = [];
@@ -1010,13 +1060,13 @@ function rewardBossWin(hero, key, diffId, bossKind, ilvl, rng = RNG, today = day
     for (let i = 0; i < count; i++) {
       // The first item of a first win is at least rare.
       const odds = first && i === 0 ? {...d.odds, rare: 100} : d.odds;
-      items.push(rollItem(ilvl, odds, {magicFind: s.magicFind, bossKind, rng, heroLevel: before}));
+      items.push(rollItem(ilvl, odds, {magicFind: s.magicFind + (flawless ? FLAWLESS.magicFind : 0), bossKind, rng, heroLevel: before}));
     }
     record.looted[d.id] = today;
   }
   record[d.id] = today;
   addToStash(hero, items);
-  return {exp, gold, items, first, lootToday, leveled: heroLevel(hero) > before};
+  return {exp, gold, items, first, lootToday, leveled: heroLevel(hero) > before, flawless};
 }
 
 function addToStash(hero, items) {
@@ -2689,7 +2739,7 @@ function home() {
       el("div", {class: "hero-strip"},
         el("div", {class: "title-row"},
           el("h1", {}, document.title),
-          el("span", {class: "ver", title: "Page version"}, "v1.1.0-b41c592")),
+          el("span", {class: "ver", title: "Page version"}, "v1.2.0-bb7b171")),
         el("p", {}, "Pick a subject to practise. Learning words earns gold, experience and gear."),
         heroChip(hero),
         el("div", {class: "row"},
