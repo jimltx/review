@@ -43,6 +43,8 @@ button:disabled{cursor:default}
 .door{min-height:100vh;min-height:100svh;display:grid;grid-template-rows:1fr auto;background:var(--night);color:#fff}
 .door>div{display:grid;gap:22px;align-content:center;justify-items:center;padding:36px 20px 70px;text-align:center}
 .door form{background:#fff;color:var(--ink);border-radius:20px;padding:26px;width:min(100%,440px);text-align:left;display:grid;gap:14px}
+.door>div>.link{color:#fff}
+.door>div>.link:focus-visible{outline-color:#fff}
 .door label.name{font-weight:700;font-size:20px}
 .door .shelf{width:100%;height:clamp(190px,36vh,330px)}
 input[type=text],input[type=password]{width:100%;font-size:24px;min-height:58px;border:3px solid var(--ink);border-radius:12px;padding:8px 16px;background:#fff}
@@ -345,7 +347,8 @@ input[type=checkbox]{width:24px;height:24px;margin:0;accent-color:var(--night);f
 </defs></svg>
 <main id="page"><noscript>This page needs JavaScript.</noscript></main>
 <script type="module">
-const BOX = {"rounds": 600000, "salt": "TBoL6rrj50O87tpdGmO6RA==", "iv": "lsQZcT14UmnDhe8c", "data": "u1sU4zXHUTAfwHGuJftxhBIUBbKoaQcrTzfN0W5K9kgqZL2sge/r/5nCnAfMFTa5TTSjaYZKBxKdtIDDMtUy/FxxOjWoWsv5lB6zFLw+YVi5GqV/4w6v7JPJbZsOIb7Y7RIMWEgs1OUQyzqdaJWC1zSSryIPB+6hPAIv70qF8z08WU7lThOVpQXJlF7AyMOvN7LxQ+jUbdiZbX8YC7gRJqLJzWnkJn/v4mOXVsrH+St8aK7/LO8xUK3z+EgemMKbou6rGRk81hdFYb/aSsdM7J3vkgTxh1E="};
+const BOX = {"rounds": 600000, "salt": "yqmHpMRF8+G2XOaz0DuzAg==", "iv": "wRbcOxVYycChh2z9", "data": "kSkSF3dQp/GJTpdCBQ87Vs76ljQxpNSfsQZWE4Ak+qQR1V6r5SNgtVM2bSA8RHGHewL08zmPGD59QrPBR1sffcofd3NMzxvUvsTcu1+pO2Di/fP6wLopkVUuDIHtABqlNnI9Kvs2JcvoajYlMTLwK0vHUym96GpovP+y8BYqnUT4NOXaaq8TfT7q2vpeyToPraN1Oj090M3uG/dwpk9v9xxhFKmB3TvsGHsra7zddvxl+LbWMtd5vpY71MqWmpqh6m9PhPrJGZxefK2OV+F+1DMU+C6ZVQo="};
+const PARENT_BOX = {"rounds": 600000, "salt": "oYLm1YIprT/ThLVreoRASg==", "iv": "4Q2gbwhup7HK0W0i", "data": "FDgZFo8xbbNRt3/Ks11eBJFb3aeIfMGx"}; // null if there is no parent password
 // The password lock. tools/build_review.py runs this file with Node to lock the questions,
 // and also puts the same code into the page, where it unlocks them.
 
@@ -2069,7 +2072,7 @@ const noLock = () => door(el("p", {}, "This browser cannot open the lock. Use th
 
 
 // 40 minutes of wall time after unlock, then a 20-minute rest.
-// During the rest the site stays closed even with a correct password.
+// During the rest the site stays closed even with a correct password. Only the parent password ends it early.
 // Local preview (localhost, 127.0.0.1, [::1], or a file opened from disk) skips the timer: the same hosts as isLocalTest in rpg-ui.js.
 const SESSION_MS = 40 * 60 * 1000;
 const COOLDOWN_MS = 20 * 60 * 1000;
@@ -2186,25 +2189,66 @@ function sessionChip() {
   return el("span", {class: "session-left", title: "Play time left"}, formatSessionLeft(st.leftMs));
 }
 
-/** Full-page rest screen. onReady runs when the cooldown ends (or if already idle). */
-function cooldownScreen(onReady) {
+/** A parent ends the rest early. Returns false if no rest is on, so a session that has just begun is left alone. */
+function endRest(now = Date.now()) {
+  if (assertSession(now).kind !== "cooldown") return false;
+  _dropKey(LOCK_UNTIL_KEY);
+  return true;
+}
+
+/** Asks for the parent password, which is never saved. A right one opens parentBox, ends the rest and runs onEnd. */
+function parentForm(parentBox, onEnd) {
+  const box = el("input", {type: "password", id: "parent-password", autocomplete: "off", autocapitalize: "none", spellcheck: "false"});
+  const see = el("input", {type: "checkbox", id: "see-parent", onchange: () => { box.type = see.checked ? "text" : "password"; }});
+  const note = el("p", {role: "alert"}), button = el("button", {class: "big"}, "End the rest");
+  const submit = async event => {
+    event.preventDefault();
+    if (!box.value.trim() || button.disabled) return;
+    button.disabled = true;
+    note.textContent = "Checking…";
+    try {
+      await unlock(box.value, parentBox);
+    } catch {
+      note.textContent = "That is not the parent password. The rest goes on.";
+      button.disabled = false;
+      box.select();
+      return;
+    }
+    box.value = "";
+    if (endRest()) onEnd();
+  };
+  return el("form", {onsubmit: submit}, el("label", {for: "parent-password", class: "name"}, "Parent password"), box,
+    el("label", {class: "tick"}, see, "Show the password"), note, button);
+}
+
+/** Full-page rest screen. onReady runs when the rest is over (or if none is on). With a parentBox, a parent can end it early. */
+function cooldownScreen(onReady, parentBox = null) {
   stopWatchSession();
-  const paint = () => {
+  if (_cooldownWatch) clearInterval(_cooldownWatch);
+  const left = el("p", {role: "status"});
+  // Only the minutes change, so that a half-typed parent password stays.
+  const tick = () => {
     const st = assertSession();
     if (st.kind !== "cooldown") {
-      if (_cooldownWatch) clearInterval(_cooldownWatch);
+      clearInterval(_cooldownWatch);
       _cooldownWatch = null;
       onReady();
       return;
     }
-    door(
-      el("h2", {}, "Time for a rest"),
-      el("p", {}, "The books are closed for a while. Even the right password cannot open them yet."),
-      el("p", {role: "status"}, "Come back in " + formatCooldownLeft(st.leftMs) + "."));
+    const text = "Come back in " + formatCooldownLeft(st.leftMs) + ".";
+    if (left.textContent !== text) left.textContent = text;
   };
-  paint();
-  if (_cooldownWatch) clearInterval(_cooldownWatch);
-  _cooldownWatch = setInterval(paint, 15000);
+  const parent = parentBox && el("button", {class: "link", onclick: () => {
+    const form = parentForm(parentBox, tick);
+    parent.replaceWith(form);
+    form.querySelector("input").focus();
+  }}, "Parents: end the rest now");
+  door(
+    el("h2", {}, "Time for a rest"),
+    el("p", {}, "The books are closed for a while. Even the right password cannot open them yet."),
+    left, parent);
+  _cooldownWatch = setInterval(tick, 15000);
+  tick();
 }
 // Screens and pieces of the hero game, used by landing.html and page.html.
 // Needs shared.js (el, draw, picture, show), rpg.js (the rules) and audio.js.
@@ -2754,19 +2798,20 @@ function shopScreen() {
 let books;
 const open = async password => { books = JSON.parse(await unlock(password, BOX)); };
 const linkTo = book => book.subject + "/index.html";
+const rest = () => cooldownScreen(boot, PARENT_BOX);
 
 function afterOpen() {
   if (!beginSession()) {
     books = null;
-    return cooldownScreen(boot);
+    return rest();
   }
-  watchSession(() => { books = null; cooldownScreen(boot); });
+  watchSession(() => { books = null; rest(); });
   const wanted = books.find(b => "#" + b.subject === location.hash);
   wanted && savedPassword() ? location.replace(linkTo(wanted)) : route();
 }
 
 function lockScreen(message = "") {
-  if (assertSession().kind === "cooldown") return cooldownScreen(boot);
+  if (assertSession().kind === "cooldown") return rest();
   const box = el("input", {type: "password", id: "password", autocomplete: "current-password", autocapitalize: "none", spellcheck: "false"});
   const keep = el("input", {type: "checkbox", id: "keep", checked: true});
   const see = el("input", {type: "checkbox", id: "see", onchange: () => { box.type = see.checked ? "text" : "password"; }});
@@ -2774,7 +2819,7 @@ function lockScreen(message = "") {
   const submit = async event => {
     event.preventDefault();
     if (!box.value.trim()) return;
-    if (assertSession().kind === "cooldown") return cooldownScreen(boot);
+    if (assertSession().kind === "cooldown") return rest();
     button.disabled = true;
     note.textContent = "Opening…";
     try {
@@ -2794,7 +2839,7 @@ function lockScreen(message = "") {
 
 function boot() {
   if (!canUnlock()) return noLock();
-  if (assertSession().kind === "cooldown") return cooldownScreen(boot);
+  if (assertSession().kind === "cooldown") return rest();
   if (savedPassword()) {
     door(el("p", {}, "Opening…"));
     open(savedPassword()).then(afterOpen, () => { forgetPassword(); lockScreen("The password has changed. Type the new one."); });
@@ -2811,7 +2856,7 @@ function home() {
       el("div", {class: "hero-strip"},
         el("div", {class: "title-row"},
           el("h1", {}, document.title),
-          el("span", {class: "ver", title: "Page version"}, "v1.4.4-56519f6")),
+          el("span", {class: "ver", title: "Page version"}, "v1.5.0-900a0f6")),
         el("p", {}, "Pick a subject to practise. Learning words earns gold, experience and gear."),
         heroChip(hero),
         el("div", {class: "row"},
